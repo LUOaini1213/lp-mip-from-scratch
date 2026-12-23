@@ -204,7 +204,8 @@ class EnglishSummary(unittest.TestCase):
                         % (lad_gap, lad["n_rows"], base["n_with_gap"], base["tried"],
                            hunt["n_hits"], hunt["tried"], len(hunt["gap_seeds"]), hunt["tried"]))
 
-    def test_the_readme_counts_the_tests_that_exist(self):
+    def test_frozen_constants_and_test_counts(self):
+        """常量、JSON、README 三处说的是同一组种子；README 写的测试条数就是 tests/ 里的条数。"""
         n = {p.stem: len(re.findall(r"^    def test_", p.read_text(encoding="utf-8"), re.M))
              for p in (ROOT / "tests").glob("test_*.py")}
         a, b, c = n.pop("test_all"), n.pop("test_iteration_limits"), n.pop("test_readme_numbers")
@@ -212,9 +213,6 @@ class EnglishSummary(unittest.TestCase):
         self.assertSays("# %d 个测试（%d 个原有 + %d 个预算/状态回归 + %d 个 README 数字核对）" % (a + b + c, a, b, c))
         self.assertSays("tests/test_all.py %d 个测试" % a)
         self.assertSays("tests/test_readme_numbers.py %d 个测试" % c)
-
-    def test_frozen_constants_match_the_committed_json(self):
-        """常量、JSON、README 三处说的是同一组种子。"""
         self.assertEqual(VSPJ["hunt"]["hits"], list(vsp.FRACTIONAL_SEEDS))
         self.assertEqual(VSPJ["hunt"]["gap_seeds"], list(vsp.FRACTIONAL_SEEDS_WITH_GAP))
         self.assertEqual(VSPJ["hunt"]["tried"], vsp.HUNT_TRIED)

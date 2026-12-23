@@ -61,7 +61,7 @@ depends on column order and pivot rule; the bound gap is the property of the ins
 # 可选：先 python -m venv .venv 建个虚拟环境并激活，省得污染系统环境。
 pip install -r requirements.txt
 
-python -m unittest discover -s tests -v        # 59 个测试（32 个原有 + 12 个预算/状态回归 + 15 个 README 数字核对）
+python -m unittest discover -s tests -v        # 58 个测试（32 个原有 + 12 个预算/状态回归 + 14 个 README 数字核对）
 python bench/bench_all.py                      # 五组测量 -> results/bench.json
                                                #（顺带重新生成下面第 5 条那张速度表）
 python bench/bench_all.py --check              # 与已提交结果比对
@@ -430,7 +430,7 @@ problems/vsp.py        时空网络 VSP / MDVSP，以及那条被推翻的结论
 bench/bench_all.py     五组测量（含割），--check 比对已提交结果并核对 README 的速度表
 bench/bench_vsp.py     车辆调度阶梯 + 6 个冻结反例，--hunt N / --hunt-baseline N 重跑两次搜索
 tests/test_all.py      32 个测试，全部对着 HiGHS 或按定义验
-tests/test_readme_numbers.py  15 个测试：README 每张表、英文首屏每个数字都对 results/ 现算
+tests/test_readme_numbers.py  14 个测试：README 每张表、英文首屏每个数字都对 results/ 现算
 ```
 
 ---
