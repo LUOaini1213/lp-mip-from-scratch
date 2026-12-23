@@ -47,7 +47,7 @@ depends on column order and pivot rule; the bound gap is the property of the ins
 **不是**：一个该上生产的求解器。生产上该用 HiGHS / Gurobi ——
 本仓的 `bench/bench_all.py` 恰恰在量自己比它们慢多少。
 
-这是 2026-09-08 新写的项目，**不对应任何过往经历**，README 里没有任何"当年做过"的数字。
+项目从 2026-09-08 开始写，README 里的数字都出自本仓的 `results/`。
 
 ---
 
@@ -61,7 +61,7 @@ depends on column order and pivot rule; the bound gap is the property of the ins
 # 可选：先 python -m venv .venv 建个虚拟环境并激活，省得污染系统环境。
 pip install -r requirements.txt
 
-python -m unittest discover -s tests -v        # 58 个测试（32 个原有 + 12 个预算/状态回归 + 14 个 README 数字核对）
+python -m unittest discover -s tests -v        # 59 个测试（32 个原有 + 12 个预算/状态回归 + 15 个 README 数字核对）
 python bench/bench_all.py                      # 五组测量 -> results/bench.json
                                                #（顺带重新生成下面第 5 条那张速度表）
 python bench/bench_all.py --check              # 与已提交结果比对
@@ -430,7 +430,7 @@ problems/vsp.py        时空网络 VSP / MDVSP，以及那条被推翻的结论
 bench/bench_all.py     五组测量（含割），--check 比对已提交结果并核对 README 的速度表
 bench/bench_vsp.py     车辆调度阶梯 + 6 个冻结反例，--hunt N / --hunt-baseline N 重跑两次搜索
 tests/test_all.py      32 个测试，全部对着 HiGHS 或按定义验
-tests/test_readme_numbers.py  14 个测试：README 每张表、英文首屏每个数字都对 results/ 现算
+tests/test_readme_numbers.py  15 个测试：README 每张表、英文首屏每个数字都对 results/ 现算
 ```
 
 ---
@@ -443,8 +443,7 @@ tests/test_readme_numbers.py  14 个测试：README 每张表、英文首屏每�
 2. **只做了纯整数的 Gomory 分数割**，混合整数的 GMI 割没做，传进去会报错拒绝。
 3. **单纯形是稠密表格法**，不是生产求解器用的修正单纯形 + 稀疏分解，所以规模一大就吃力。
 4. **数值稳定性没做认真处理**：容差是固定的 1e-9，没有比例化、没有 Harris 比值检验。
-5. **列生成没实现。** 查资料时读了集合划分 + 列生成的做法，也知道那才是解大规模
-   MDVSP 的主流路线，但本仓没写。**读过不等于做过。**
+5. **列生成没实现。** 解大规模 MDVSP 的主流路线是集合划分 + 列生成，本仓没写。
 6. **钉死的版本是参照环境，不是唯一能复现的环境。** `requirements.txt` 把 numpy 钉在
    1.24.3、scipy 钉在 1.11.1，这个 numpy 没有 cp312 的 wheel，所以钉版本的安装只支持
    Python 3.10 / 3.11（首次推送时 CI 正是在 3.12 上红的）。这里原先写的是「放宽版本，
@@ -455,6 +454,5 @@ tests/test_readme_numbers.py  14 个测试：README 每张表、英文首屏每�
    **注意这句话不覆盖计时**：秒数从来就不跨机器复现，`--check` 也不比对它。
 7. **计时是全仓唯一一组机器相关的数字。** 第 5 条那张表只在生成它的那台机器上成立
    （表下面写了是哪台）。跨机器成立的是它的序，不是它的秒数。
-8. 一句话：**可以说**「自己实现了 LP/MIP 的建模、单纯形、分支定界与 Gomory 分数割，
-   并用 HiGHS 逐实例验证，还测出并推翻了自己写下的一条结论」；
-   **不可以说**「写了一个可用的求解器」。
+8. 一句话：这里从零实现了 LP/MIP 的建模、单纯形、分支定界与 Gomory 分数割，并用
+   HiGHS 逐实例验证。它是小规模的学习实现，不能替代 HiGHS / Gurobi。
