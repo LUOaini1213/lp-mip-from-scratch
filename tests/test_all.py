@@ -398,7 +398,7 @@ class CommittedResults(unittest.TestCase):
         **这条测试存在的理由是它抓到过一次真事故。** 计时字段整块豁免于 `--check`
         （`bench_all.py` 的 EXEMPT_SUFFIX，因为秒数本来就不跨机器复现），于是"表过期"
         这件事一度没有任何机制会发现：`results/bench.json` 被重算过，README 里手打的
-        那张表没跟着改，`--check` 照样绿、CI 照样绿，而一个面试官只要点开 JSON
+        那张表没跟着改，`--check` 照样绿、CI 照样绿，而读者只要点开 JSON
         对一格就能看出对不上。现在表由 `render_speed_table` 从同一份 JSON 生成，
         改错任何一位数字，这条测试与 `--check` 都会红。
         """
