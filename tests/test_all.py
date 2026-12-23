@@ -345,17 +345,26 @@ class Formulations(unittest.TestCase):
                 self.assertAlmostEqual(v, round(v), places=6, msg="n=%d 松弛解应当已整数" % n)
             self.assertEqual(bb.solve(m).nodes, 1, "n=%d 不该分支" % n)
 
-    def test_bigM_gives_the_same_answer_but_a_useless_bound(self):
+    def test_numbering_the_vehicles_gives_the_same_answer_but_a_useless_bound(self):
         for n in (4, 5, 6):
             trips = transit.instance(n, seed=1)
             good = transit.model_assignment(trips)
             fleet = transit.fleet_from_assignment(trips, bb.solve(good).obj)
-            big = transit.model_bigM(trips, n_buses=max(fleet, 1))
+            big = transit.model_by_vehicle(trips, n_buses=max(fleet, 1))
             lp = solve_model(big)
             r = bb.solve(big, max_nodes=5000)
             self.assertAlmostEqual(r.obj, fleet, places=6, msg="两种写法答案必须一致")
-            self.assertLess(lp.obj, fleet - 0.5, "big-M 的松弛界应当明显更松")
-            self.assertGreater(r.nodes, 5, "big-M 应当真的要分支")
+            self.assertLess(lp.obj, fleet - 0.5, "按车编号的松弛界应当明显更松")
+            # 换求解器开关救不了这个写法：八种组合都是 21–31 个节点
+            for branching in ("most_fractional", "first"):
+                for search in ("best_first", "dfs"):
+                    for cuts in (False, True):
+                        r = bb.solve(big, branching=branching, search=search, cuts=cuts, max_nodes=5000)
+                        self.assertAlmostEqual(r.obj, fleet, places=6)
+                        self.assertTrue(21 <= r.nodes <= 31, "n=%d %s/%s/cuts=%s: %d 个节点"
+                                        % (n, branching, search, cuts, r.nodes))
+            broken = bb.solve(transit.model_by_vehicle_symmetry_broken(trips, n_buses=max(fleet, 1)), max_nodes=5000)
+            self.assertEqual((round(broken.obj), broken.nodes), (fleet, {4: 11, 5: 11, 6: 17}[n]))
 
     def test_tight_big_m_needs_fewer_nodes(self):
         cap, profit, fixed, total = classic.production_mip(seed=5, n=7)

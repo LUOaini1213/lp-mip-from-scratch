@@ -142,7 +142,7 @@ class EnglishSummary(unittest.TestCase):
     def _node_range(self):
         t = BENCH["formulations"]["transit"]
         a = {r["nodes"] for r in t if r["formulation"] == "assignment"}
-        b = [r["nodes"] for r in t if r["formulation"] == "bigM"]
+        b = [r["nodes"] for r in t if r["formulation"] == "by_vehicle"]
         self.assertEqual(len(a), 1)
         return a.pop(), min(b), max(b)
 

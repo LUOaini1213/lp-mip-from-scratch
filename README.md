@@ -24,7 +24,7 @@ further down is in Chinese.
 
 | # | Finding | Number |
 |---|---|---|
-| 1 | Formulation beats solver tuning: same optimal fleet, assignment vs big-M model | 1 node vs 21–31 nodes |
+| 1 | Formulation beats solver tuning: same optimal fleet, chaining trips vs assigning them to numbered vehicles (all 8 combinations of branching, search and cuts) | 1 node vs 21–31 nodes |
 | 2 | Big-M set to each variable's own bound instead of an arbitrary large M | 5 nodes vs 19 |
 | 3 | Dantzig's rule really cycles on Beale's 1955 example; Bland's rule terminates | stopped at 203 iterations vs optimal in 9 |
 | 4 | Klee–Minty reproduces the simplex worst case exactly | 2ⁿ−1 iterations for n = 3..7 |
@@ -90,13 +90,14 @@ r = bb.solve(m, cuts=True)  # 根节点加 Gomory 分数割
 
 ## 七个结论
 
-### 1. 建模比换求解器重要，而且差距是数量级的
+### 1. 写法比求解器开关重要，而且差距是数量级的
 
 同一个问题：**给定班次时刻表，最少要几辆车**。两种写法：
 
 - **指派型**：`x[i][j]=1` 表示一辆车跑完班次 i 接着跑 j。这是二分图上的流问题，
   约束矩阵**全幺模**，线性松弛的最优解**天然是整数**。
-- **big-M 型**：给每辆车一个"用没用"的 0/1 变量，用大 M 约束排斥同车重叠班次。
+- **按车编号型**：给车编号，一组 0/1 变量说每辆车用没用，另一组说每个班次派给哪辆车；
+  时间冲突的两个班次不能派给同一辆。
 
 | 写法 | 班次 | 变量 | 约束 | 线性松弛界 | MIP 最优 | **节点数** | 松弛已整数 |
 |---|---|---|---|---|---|---|---|
@@ -104,16 +105,18 @@ r = bb.solve(m, cuts=True)  # 根节点加 Gomory 分数割
 | assignment | 8 | 14 | 10 | 4.000 | 4.000 | **1** | 是 |
 | assignment | 10 | 28 | 14 | 6.000 | 6.000 | **1** | 是 |
 | assignment | 12 | 45 | 18 | 8.000 | 8.000 | **1** | 是 |
-| bigM | 4 | 15 | 32 | **1.000** | 3.000 | 29 | 否 |
-| bigM | 5 | 18 | 42 | **1.000** | 3.000 | 31 | 否 |
-| bigM | 6 | 21 | 52 | **1.000** | 3.000 | 21 | 否 |
+| by_vehicle | 4 | 15 | 32 | **1.000** | 3.000 | 29 | 否 |
+| by_vehicle | 5 | 18 | 42 | **1.000** | 3.000 | 31 | 否 |
+| by_vehicle | 6 | 21 | 52 | **1.000** | 3.000 | 21 | 否 |
 
-**两种写法答案一模一样，代价差一个数量级。** big-M 的松弛界是 1.0，而真值是 3——
-这个界毫无信息量，分支定界只能靠穷举补上。指派型压根不用分支。
+**两种写法答案一模一样，代价差一个数量级。** 按车编号型的松弛界是 1.0，而真值是 3：
+松弛解可以把每个班次平摊到几辆车上，这个界毫无信息量，分支定界只能靠穷举补上。
+换分支规则、搜索顺序、加割都救不了它，八种组合都在 21–31 个节点之间
+（`tests/test_all.py` 逐个跑）。指派型压根不用分支。
 
 ### 2. big-M 该取多大，本身就是一个可测的决定
 
-固定成本生产计划，`x_i <= M_i · y_i`。只改 M，模型的可行整数解集合完全不变：
+换一个问题：固定成本生产计划，`x_i <= M_i · y_i`。只改 M，模型的可行整数解集合完全不变：
 
 | M 的取值 | 线性松弛界 | MIP 最优 | 节点数 | 与 HiGHS 一致 |
 |---|---|---|---|---|
@@ -415,7 +418,7 @@ ubuntu 那次正好落在了它上面。所以：
 | 两阶段表格单纯形，Dantzig / Bland 两种主元规则 | 修正单纯形、稀疏 LU、对偶单纯形 |
 | 分支定界，两种分支变量选择、两种搜索顺序 | 预处理、启发式找可行解 |
 | **Gomory 分数割**（纯整数），按定义验过有效性 | **GMI 割**（混合整数）——会被显式拒绝，不静默降级 |
-| 班车调度：指派型 vs big-M 型 | **列生成 / 分支定价**（读了，没写） |
+| 班车调度：指派型 vs 按车编号型 | **列生成 / 分支定价** |
 | 时空网络 VSP / MDVSP，含场站准入限制与场站容量 | 时间窗、车队异构、乘务排班 |
 | 与 HiGHS 的逐实例交叉验证 | 大规模实例（最大 80×120 稠密 LP） |
 
@@ -424,7 +427,7 @@ lpmip/model.py         建模层 + 到标准型的归约 + is_feasible（验割�
 lpmip/simplex.py       两阶段单纯形，两种主元规则，可导出最终表与基
 lpmip/branch_bound.py  分支定界，cuts=True 走 Gomory 割
 lpmip/cuts.py          Gomory 分数割：推导、有效性闸门、松弛变量代回
-problems/transit.py    班车最小车队：指派型 vs big-M 型
+problems/transit.py    班车最小车队：指派型 vs 按车编号型
 problems/classic.py    Beale 循环、Klee–Minty、背包、配料、固定成本生产
 problems/vsp.py        时空网络 VSP / MDVSP，以及那条被推翻的结论
 bench/bench_all.py     五组测量（含割），--check 比对已提交结果并核对 README 的速度表

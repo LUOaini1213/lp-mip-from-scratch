@@ -209,10 +209,10 @@ def bench_formulations() -> dict:
         trips = transit.instance(n, seed=1)
         k = transit.fleet_from_assignment(
             trips, bb.solve(transit.model_assignment(trips)).obj)
-        big = transit.model_bigM(trips, n_buses=max(k, 1))
+        big = transit.model_by_vehicle(trips, n_buses=max(k, 1))
         lp = solve_model(big)
         r = bb.solve(big, max_nodes=5000)
-        rows.append({"trips": n, "formulation": "bigM",
+        rows.append({"trips": n, "formulation": "by_vehicle",
                      "n_vars": len(big.vars), "n_cons": len(big.cons),
                      "lp_bound": round(lp.obj, 6),
                      "mip_obj": round(r.obj, 6), "nodes": r.nodes,
@@ -233,8 +233,8 @@ def bench_formulations() -> dict:
                           "agrees_with_highs": bool(obj is not None and abs(r.obj - obj) < 1e-6)})
     return {"transit": rows, "big_m_sweep": bigm_rows,
             "note": ("同一个问题，指派型写法的线性松弛**天然是整数**（约束矩阵全幺模），"
-                     "分支定界一个节点都不用分；big-M 写法松弛界塌到 1、要探几十个节点。"
-                     "big-M 取值本身也一样：M 越大松弛越松、节点越多，最优值却一模一样。")}
+                     "分支定界一个节点都不用分；按车编号的写法松弛界只有 1、要探几十个节点。"
+                     "big_m_sweep 是另一个问题（固定成本生产计划）：M 越大松弛越松、节点越多，最优值却一模一样。")}
 
 
 # ---------------------------------------------------------------- 4 代价

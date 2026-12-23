@@ -204,7 +204,7 @@
    },
    {
     "trips": 4,
-    "formulation": "bigM",
+    "formulation": "by_vehicle",
     "n_vars": 15,
     "n_cons": 32,
     "lp_bound": 1.0,
@@ -215,7 +215,7 @@
    },
    {
     "trips": 5,
-    "formulation": "bigM",
+    "formulation": "by_vehicle",
     "n_vars": 18,
     "n_cons": 42,
     "lp_bound": 1.0,
@@ -226,7 +226,7 @@
    },
    {
     "trips": 6,
-    "formulation": "bigM",
+    "formulation": "by_vehicle",
     "n_vars": 21,
     "n_cons": 52,
     "lp_bound": 1.0,
@@ -266,7 +266,7 @@
     "agrees_with_highs": true
    }
   ],
-  "note": "同一个问题，指派型写法的线性松弛**天然是整数**（约束矩阵全幺模），分支定界一个节点都不用分；big-M 写法松弛界塌到 1、要探几十个节点。big-M 取值本身也一样：M 越大松弛越松、节点越多，最优值却一模一样。"
+  "note": "同一个问题，指派型写法的线性松弛**天然是整数**（约束矩阵全幺模），分支定界一个节点都不用分；按车编号的写法松弛界只有 1、要探几十个节点。big_m_sweep 是另一个问题（固定成本生产计划）：M 越大松弛越松、节点越多，最优值却一模一样。"
  },
  "cuts": {
   "rows": [
