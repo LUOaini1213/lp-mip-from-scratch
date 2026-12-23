@@ -5,7 +5,7 @@
 **Built:** an LP/MIP stack from scratch on NumPy (modelling layer, two-phase tableau simplex
 with Dantzig and Bland pivoting, branch-and-bound, pure-integer Gomory fractional cuts), every
 answer cross-checked against HiGHS via SciPy. **Found:** the formulation mattered more than any
-solver switch (1 node vs 21–31 for the same fleet problem); cuts closed 3 of 4 knapsacks at the
+solver setting (1 node vs 21–31 for the same fleet problem); cuts closed 3 of 4 knapsacks at the
 root but grew the 4th tree (29 → 31 nodes); my own claim that a second depot makes bus scheduling
 far harder was false: 0 of 1500 random multi-depot instances had a bound gap, and even with depot
 eligibility only 5 of 6000 did. **Limits:** toy sizes (80×120 dense LP, 14-item knapsack, 8-trip
@@ -24,8 +24,8 @@ further down is in Chinese.
 
 | # | Finding | Number |
 |---|---|---|
-| 1 | Formulation beats solver tuning: same optimal fleet, chaining trips vs assigning them to numbered vehicles (all 8 combinations of branching, search and cuts) | 1 node vs 21–31 nodes |
-| 2 | Big-M set to each variable's own bound instead of an arbitrary large M | 5 nodes vs 19 |
+| 1 | Formulation beats solver tuning: same optimal fleet, linking each trip to the next (`assignment`) vs putting each trip on a numbered vehicle (`by_vehicle`); either branching rule, either search order, and no Gomory cut raised the bound | 1 node vs 21–31 nodes |
+| 2 | A different problem, production planning with fixed costs: big-M set to each variable's own bound instead of an arbitrary large M | 5 nodes vs 19 |
 | 3 | Dantzig's rule really cycles on Beale's 1955 example; Bland's rule terminates | stopped at 203 iterations vs optimal in 9 |
 | 4 | Klee–Minty reproduces the simplex worst case exactly | 2ⁿ−1 iterations for n = 3..7 |
 | 5 | "Slower than HiGHS" is false on the smallest LP and true at size (one machine, see §5) | ratio 0.3 on klee_minty_3, 43.5× on dense 80×120 |
@@ -45,9 +45,9 @@ depends on column order and pivot rule; the bound gap is the property of the ins
 
 **是**：把 LP/MIP 从建模到求解走通一遍，并且每一步都能被独立验证。
 **不是**：一个该上生产的求解器。生产上该用 HiGHS / Gurobi ——
-本仓的 `bench/bench_all.py` 恰恰在量自己比它们慢多少。
+本仓的 `bench/bench_all.py` 恰恰在量自己比 HiGHS 慢多少。
 
-项目从 2026-09-08 开始写，README 里的数字都出自本仓的 `results/`。
+项目从 2026-09-08 开始写，「七个结论」各张表里的测量结果都出自本仓的 `results/`。
 
 ---
 
@@ -95,9 +95,11 @@ r = bb.solve(m, cuts=True)  # 根节点加 Gomory 分数割
 同一个问题：**给定班次时刻表，最少要几辆车**。两种写法：
 
 - **指派型**：`x[i][j]=1` 表示一辆车跑完班次 i 接着跑 j。这是二分图上的流问题，
-  约束矩阵**全幺模**，线性松弛的最优解**天然是整数**。
-- **按车编号型**：给车编号，一组 0/1 变量说每辆车用没用，另一组说每个班次派给哪辆车；
-  时间冲突的两个班次不能派给同一辆。
+  约束矩阵**全幺模**，线性松弛的最优解**天然是整数**。车辆数 = 班次数 − 接续数，
+  所以下表里指派型的松弛界和最优值是接续数，不是车辆数（6、8、10、12 个班次分别要 3、4、4、4 辆车）。
+- **按车编号型**：给车编号，一组 0/1 变量表示每辆车用没用，另一组表示每个班次派给哪辆车；
+  时间冲突的两个班次不能派给同一辆。车数直接给成最优值 3 辆（由指派型先算出来），
+  这对它已经是最有利的设定：车给多了，节点更多。
 
 | 写法 | 班次 | 变量 | 约束 | 线性松弛界 | MIP 最优 | **节点数** | 松弛已整数 |
 |---|---|---|---|---|---|---|---|
@@ -110,9 +112,11 @@ r = bb.solve(m, cuts=True)  # 根节点加 Gomory 分数割
 | by_vehicle | 6 | 21 | 52 | **1.000** | 3.000 | 21 | 否 |
 
 **两种写法答案一模一样，代价差一个数量级。** 按车编号型的松弛界是 1.0，而真值是 3：
-松弛解可以把每个班次平摊到几辆车上，这个界毫无信息量，分支定界只能靠穷举补上。
-换分支规则、搜索顺序、加割都救不了它，八种组合都在 21–31 个节点之间
-（`tests/test_all.py` 逐个跑）。指派型压根不用分支。
+松弛解可以把每个班次对半分给两辆车，每辆车只算用了一半，加起来正好是 1。
+这个界毫无信息量，分支定界只能靠穷举补上。
+换分支规则、换搜索顺序都救不了它，四种组合都在 21–31 个节点之间；打开割平面也没用：
+没有一条割能抬高这个界，求解器一条都没留，搜索树和不开时完全一样
+（`tests/test_all.py` 把八种设置都跑了一遍）。指派型压根不用分支。
 
 ### 2. big-M 该取多大，本身就是一个可测的决定
 
@@ -125,7 +129,7 @@ r = bb.solve(m, cuts=True)  # 根节点加 Gomory 分数割
 | 1000 | 1082.36 | 953.00 | 19 | 是 |
 | 10000 | 1086.54 | 953.00 | 19 | 是 |
 
-**把 M 从"随手写个大数"改成"该变量自己的上界"，节点数少了近四倍**，一行代码的事。
+**把 M 从"随手写个大数"改成"该变量自己的上界"，节点数从 19 降到 5**，一行代码的事。
 这是最便宜的优化，也是最容易被忽略的——很多人会先去调求解器参数。
 
 ### 3. 主元规则的差别不是教科书警告，是真的会挂
@@ -219,7 +223,7 @@ Klee–Minty 立方体上，Dantzig 规则要走遍 2ⁿ−1 个顶点：
 | knapsack_14 | 194.889 | **188.000** | 188 | 12 | 3 | 35 → **1** | 是 |
 
 三个实例的界被割到与最优值完全相等，**一个节点解完**。
-**但 n=12 是反例：界确实抬高了（163.44 → 160.33），节点数反而从 29 涨到 31。**
+**但 n=12 是反例：界确实收紧了（163.44 → 160.33），节点数反而从 29 涨到 31。**
 割抬高界的同时让每个节点的线性松弛更大更贵，净效果可以是负的。
 这一行留在表里，`test_cuts_can_make_things_worse_and_that_stays_in_the_bench` 锁住它——
 **如果哪天它消失了，README 也必须跟着改。**
@@ -433,6 +437,7 @@ problems/vsp.py        时空网络 VSP / MDVSP，以及那条被推翻的结论
 bench/bench_all.py     五组测量（含割），--check 比对已提交结果并核对 README 的速度表
 bench/bench_vsp.py     车辆调度阶梯 + 6 个冻结反例，--hunt N / --hunt-baseline N 重跑两次搜索
 tests/test_all.py      32 个测试，全部对着 HiGHS 或按定义验
+tests/test_iteration_limits.py  12 个测试：预算用完或松弛无界时，不许报成不可行或已最优
 tests/test_readme_numbers.py  14 个测试：README 每张表、英文首屏每个数字都对 results/ 现算
 ```
 

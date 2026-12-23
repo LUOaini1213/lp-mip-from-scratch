@@ -332,7 +332,7 @@ class MultiDepot(unittest.TestCase):
 
 
 class Formulations(unittest.TestCase):
-    """建模比换求解器重要——这是本仓的主张，得写成断言。"""
+    """写法比求解器开关重要——这是本仓的主张，得写成断言。"""
 
     def test_assignment_lp_relaxation_is_integral(self):
         """指派型约束矩阵全幺模，线性松弛天然整数，分支定界只用一个节点。"""
@@ -354,13 +354,15 @@ class Formulations(unittest.TestCase):
             lp = solve_model(big)
             r = bb.solve(big, max_nodes=5000)
             self.assertAlmostEqual(r.obj, fleet, places=6, msg="两种写法答案必须一致")
+            self.assertAlmostEqual(highs_mip(big)[1], fleet, places=6, msg="HiGHS 也该得到同一个车队数")
             self.assertLess(lp.obj, fleet - 0.5, "按车编号的松弛界应当明显更松")
-            # 换求解器开关救不了这个写法：八种组合都是 21–31 个节点
+            # 换求解器设置救不了这个写法：八种设置都是 21–31 个节点，而且没有一条割抬得动松弛界
             for branching in ("most_fractional", "first"):
                 for search in ("best_first", "dfs"):
                     for cuts in (False, True):
                         r = bb.solve(big, branching=branching, search=search, cuts=cuts, max_nodes=5000)
                         self.assertAlmostEqual(r.obj, fleet, places=6)
+                        self.assertEqual(r.cuts_added, 0)
                         self.assertTrue(21 <= r.nodes <= 31, "n=%d %s/%s/cuts=%s: %d 个节点"
                                         % (n, branching, search, cuts, r.nodes))
             broken = bb.solve(transit.model_by_vehicle_symmetry_broken(trips, n_buses=max(fleet, 1)), max_nodes=5000)

@@ -219,7 +219,7 @@ def bench_formulations() -> dict:
                      "fleet": int(round(r.obj)),
                      "lp_already_integral": bool(all(abs(v - round(v)) < 1e-6 for v in lp.x))})
 
-    # big-M 取值的影响：同一个模型，只改 M
+    # big-M 取值的影响：换一个问题（固定成本生产计划），同一个模型只改 M
     cap, profit, fixed, total = classic.production_mip(seed=5, n=7)
     bigm_rows = []
     for M in (None, 100, 1000, 10000):
@@ -234,7 +234,7 @@ def bench_formulations() -> dict:
     return {"transit": rows, "big_m_sweep": bigm_rows,
             "note": ("同一个问题，指派型写法的线性松弛**天然是整数**（约束矩阵全幺模），"
                      "分支定界一个节点都不用分；按车编号的写法松弛界只有 1、要探几十个节点。"
-                     "big_m_sweep 是另一个问题（固定成本生产计划）：M 越大松弛越松、节点越多，最优值却一模一样。")}
+                     "big_m_sweep 是另一个问题（固定成本生产计划）：M 越大松弛越松，节点从最紧时的 5 个涨到 19 个（M 取 100、1000、10000 都是 19），最优值却一模一样。")}
 
 
 # ---------------------------------------------------------------- 4 代价
@@ -384,7 +384,7 @@ def bench_cost() -> dict:
             "repeats": REPEATS,
             "env": measurement_env(),
             "note": ("每格取 %d 次里最快的一次。**「比 HiGHS 慢」这句话在小实例上不成立**——"
-                     "背包和 Klee–Minty 这种规模上，HiGHS 的固定开销盖过求解本身，"
+                     "n=3、4 的 Klee–Minty 上，HiGHS 的固定开销盖过求解本身，"
                      "我的实现有时反而更快。要看真实差距得把规模拉起来：稠密 LP 上差距到几十倍量级。"
                      "**这一组是全仓唯一一组机器相关的数字**，`--check` 不比对它（见 EXEMPT_SUFFIX），"
                      "换台机器重跑必然是另一组秒数。写这个仓是为了把方法搞明白，"
