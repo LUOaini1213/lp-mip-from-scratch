@@ -20,7 +20,7 @@
 
 **这是"写法比求解器开关重要"最干净的一个例子**：`bench/bench_all.py` 的 `bench_formulations()`
 量的是默认设置；分支规则、搜索顺序、开不开割的八种设置由 `tests/test_all.py` 逐个跑，都在
-21–31 个节点之间（开割的四种和不开完全一样，因为没有一条割能抬高这个界）。
+21–31 个节点之间（开割的四种和不开完全一样，因为根节点试的 Gomory 割没有一条能抬高这个界）。
 """
 from __future__ import annotations
 

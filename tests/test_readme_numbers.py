@@ -212,6 +212,7 @@ class EnglishSummary(unittest.TestCase):
         self.assertEqual(n, {}, "新增的测试文件要写进 README")
         self.assertSays("# %d 个测试（%d 个原有 + %d 个预算/状态回归 + %d 个 README 数字核对）" % (a + b + c, a, b, c))
         self.assertSays("tests/test_all.py %d 个测试" % a)
+        self.assertSays("tests/test_iteration_limits.py %d 个测试" % b)
         self.assertSays("tests/test_readme_numbers.py %d 个测试" % c)
         self.assertEqual(VSPJ["hunt"]["hits"], list(vsp.FRACTIONAL_SEEDS))
         self.assertEqual(VSPJ["hunt"]["gap_seeds"], list(vsp.FRACTIONAL_SEEDS_WITH_GAP))

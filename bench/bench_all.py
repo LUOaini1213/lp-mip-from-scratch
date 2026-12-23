@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""四组测量，结果写进 results/。
+"""五组测量，结果写进 results/。
 
     python bench/bench_all.py            # 重算并写盘
     python bench/bench_all.py --check    # 只比对，不覆盖
@@ -8,6 +8,7 @@
   2. 主元规则：Beale 循环例子、Klee–Minty 的指数级迭代
   3. 建模 vs 求解器：同一个问题的紧/松写法，看松弛界与节点数
   4. 代价：我的实现比 HiGHS 慢多少
+  5. 割平面：加 Gomory 分数割前后的松弛界与节点数
 """
 from __future__ import annotations
 
@@ -348,7 +349,7 @@ def bench_cost() -> dict:
         rows.append({"case": "knapsack_%d" % n, "mine_seconds": round(mine, 6),
                      "highs_seconds": round(theirs, 6),
                      "speed_ratio": round(mine / max(theirs, 1e-9), 1)})
-    # 上面那些实例太小，小到 HiGHS 的固定开销盖过求解本身——我的实现甚至更快。
+    # 上面那些实例都小：n=3、4 的 Klee–Minty 上 HiGHS 的固定开销盖过求解本身，我的实现甚至更快。
     # 要看真实差距得把规模拉起来：随机稠密 LP，m 行 n 列。
     for m_, n_ in ((20, 30), (40, 60), (60, 90), (80, 120)):
         rng = np.random.default_rng(7)
@@ -392,9 +393,9 @@ def bench_cost() -> dict:
 
 
 def bench_cuts() -> dict:
-    """Gomory 分数割：根节点加割，看界抬高多少、节点数变几个。
+    """Gomory 分数割：根节点加割，看界收紧多少、节点数变几个。
 
-    **n=12 是反例，留着不删**：割确实抬高了界，节点数反而从 29 涨到 31。
+    **n=12 是反例，留着不删**：割确实收紧了界，节点数反而从 29 涨到 31。
     割不是免费的——每加一行，每个节点的线性松弛就大一点。
 
     最后一行是**有效性闸门**：同一个 `cuts=True` 传给混合整数模型必须被拒绝。
@@ -442,7 +443,7 @@ def bench_cuts() -> dict:
             "mixed_integer_is_refused": bool(refused and not ok),
             "mixed_integer_reason": why,
             "note": ("%d/%d 个实例的节点数被割压到 1，**但 n=12 反而从 29 涨到 31**。"
-                     "割抬高了界却让每个节点更贵，净效果可以是负的——"
+                     "割收紧了界却让每个节点更贵，净效果可以是负的——"
                      "这一行留在表里，不挑数据。" % (helped, len(rows)))}
 
 
