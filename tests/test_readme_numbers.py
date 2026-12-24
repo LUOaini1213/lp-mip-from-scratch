@@ -142,7 +142,7 @@ class EnglishSummary(unittest.TestCase):
     def _node_range(self):
         t = BENCH["formulations"]["transit"]
         a = {r["nodes"] for r in t if r["formulation"] == "assignment"}
-        b = [r["nodes"] for r in t if r["formulation"] == "bigM"]
+        b = [r["nodes"] for r in t if r["formulation"] == "by_vehicle"]
         self.assertEqual(len(a), 1)
         return a.pop(), min(b), max(b)
 
@@ -204,8 +204,16 @@ class EnglishSummary(unittest.TestCase):
                         % (lad_gap, lad["n_rows"], base["n_with_gap"], base["tried"],
                            hunt["n_hits"], hunt["tried"], len(hunt["gap_seeds"]), hunt["tried"]))
 
-    def test_frozen_constants_match_the_committed_json(self):
-        """常量、JSON、README 三处说的是同一组种子。"""
+    def test_frozen_constants_and_test_counts(self):
+        """常量、JSON、README 三处说的是同一组种子；README 写的测试条数就是 tests/ 里的条数。"""
+        n = {p.stem: len(re.findall(r"^    def test_", p.read_text(encoding="utf-8"), re.M))
+             for p in (ROOT / "tests").glob("test_*.py")}
+        a, b, c = n.pop("test_all"), n.pop("test_iteration_limits"), n.pop("test_readme_numbers")
+        self.assertEqual(n, {}, "新增的测试文件要写进 README")
+        self.assertSays("# %d 个测试（%d 个原有 + %d 个预算/状态回归 + %d 个 README 数字核对）" % (a + b + c, a, b, c))
+        self.assertSays("tests/test_all.py %d 个测试" % a)
+        self.assertSays("tests/test_iteration_limits.py %d 个测试" % b)
+        self.assertSays("tests/test_readme_numbers.py %d 个测试" % c)
         self.assertEqual(VSPJ["hunt"]["hits"], list(vsp.FRACTIONAL_SEEDS))
         self.assertEqual(VSPJ["hunt"]["gap_seeds"], list(vsp.FRACTIONAL_SEEDS_WITH_GAP))
         self.assertEqual(VSPJ["hunt"]["tried"], vsp.HUNT_TRIED)

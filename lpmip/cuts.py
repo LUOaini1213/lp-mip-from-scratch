@@ -42,7 +42,7 @@ from .simplex import solve_model
 
 EPS = 1e-9
 FRAC_TOL = 1e-6
-KEEP_TOL = 1e-7          # 一条割要被保留，界至少得抬高这个相对量（见 tighten）
+KEEP_TOL = 1e-7          # 一条割要被保留，界至少得收紧这个相对量（见 tighten）
 
 
 def _frac(v: float) -> float:
@@ -144,7 +144,7 @@ def tighten(model: Model, rounds: int = 3, max_cuts_per_round: int = 5,
     """在根节点反复加割，返回 (加过割的模型, 统计)。
 
     每轮：解松弛 -> 取分数基变量的行 -> 导出割 -> 折回原变量 -> 加进模型。
-    **只在割真的抬高了松弛界时才保留**——加了不涨的割纯属浪费，还会拖慢每个节点。
+    **只在割真的收紧了松弛界时才保留**——加了不涨的割纯属浪费，还会拖慢每个节点。
     """
     ok, why = validate_pure_integer(model)
     if not ok:
@@ -180,7 +180,7 @@ def tighten(model: Model, rounds: int = 3, max_cuts_per_round: int = 5,
             if t.status != "optimal":
                 continue                                    # 割把 LP 弄不可行了，丢弃
             # **相对阈值，不是 1e-9 绝对阈值。** 保留与否是个离散决定：
-            # 若某条割只把界抬高 1e-9 量级，那么换一台机器（BLAS 不同、最后几位有出入）
+            # 若某条割只把界收紧 1e-9 量级，那么换一台机器（BLAS 不同、最后几位有出入）
             # 就可能保留/丢弃不同的割，`cuts_added` 与节点数随之漂移，
             # 提交进 results/ 的数字就复现不了。
             need = KEEP_TOL * max(1.0, abs(r.obj))

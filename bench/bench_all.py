@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""四组测量，结果写进 results/。
+"""五组测量，结果写进 results/。
 
     python bench/bench_all.py            # 重算并写盘
     python bench/bench_all.py --check    # 只比对，不覆盖
@@ -8,6 +8,7 @@
   2. 主元规则：Beale 循环例子、Klee–Minty 的指数级迭代
   3. 建模 vs 求解器：同一个问题的紧/松写法，看松弛界与节点数
   4. 代价：我的实现比 HiGHS 慢多少
+  5. 割平面：加 Gomory 分数割前后的松弛界与节点数
 """
 from __future__ import annotations
 
@@ -209,17 +210,17 @@ def bench_formulations() -> dict:
         trips = transit.instance(n, seed=1)
         k = transit.fleet_from_assignment(
             trips, bb.solve(transit.model_assignment(trips)).obj)
-        big = transit.model_bigM(trips, n_buses=max(k, 1))
+        big = transit.model_by_vehicle(trips, n_buses=max(k, 1))
         lp = solve_model(big)
         r = bb.solve(big, max_nodes=5000)
-        rows.append({"trips": n, "formulation": "bigM",
+        rows.append({"trips": n, "formulation": "by_vehicle",
                      "n_vars": len(big.vars), "n_cons": len(big.cons),
                      "lp_bound": round(lp.obj, 6),
                      "mip_obj": round(r.obj, 6), "nodes": r.nodes,
                      "fleet": int(round(r.obj)),
                      "lp_already_integral": bool(all(abs(v - round(v)) < 1e-6 for v in lp.x))})
 
-    # big-M 取值的影响：同一个模型，只改 M
+    # big-M 取值的影响：换一个问题（固定成本生产计划），同一个模型只改 M
     cap, profit, fixed, total = classic.production_mip(seed=5, n=7)
     bigm_rows = []
     for M in (None, 100, 1000, 10000):
@@ -233,8 +234,8 @@ def bench_formulations() -> dict:
                           "agrees_with_highs": bool(obj is not None and abs(r.obj - obj) < 1e-6)})
     return {"transit": rows, "big_m_sweep": bigm_rows,
             "note": ("同一个问题，指派型写法的线性松弛**天然是整数**（约束矩阵全幺模），"
-                     "分支定界一个节点都不用分；big-M 写法松弛界塌到 1、要探几十个节点。"
-                     "big-M 取值本身也一样：M 越大松弛越松、节点越多，最优值却一模一样。")}
+                     "分支定界一个节点都不用分；按车编号的写法松弛界只有 1、要探几十个节点。"
+                     "big_m_sweep 是另一个问题（固定成本生产计划）：M 越大松弛越松，节点从最紧时的 5 个涨到 19 个（M 取 100、1000、10000 都是 19），最优值却一模一样。")}
 
 
 # ---------------------------------------------------------------- 4 代价
@@ -348,7 +349,7 @@ def bench_cost() -> dict:
         rows.append({"case": "knapsack_%d" % n, "mine_seconds": round(mine, 6),
                      "highs_seconds": round(theirs, 6),
                      "speed_ratio": round(mine / max(theirs, 1e-9), 1)})
-    # 上面那些实例太小，小到 HiGHS 的固定开销盖过求解本身——我的实现甚至更快。
+    # 上面那些实例都小：n=3、4 的 Klee–Minty 上 HiGHS 的固定开销盖过求解本身，我的实现甚至更快。
     # 要看真实差距得把规模拉起来：随机稠密 LP，m 行 n 列。
     for m_, n_ in ((20, 30), (40, 60), (60, 90), (80, 120)):
         rng = np.random.default_rng(7)
@@ -384,7 +385,7 @@ def bench_cost() -> dict:
             "repeats": REPEATS,
             "env": measurement_env(),
             "note": ("每格取 %d 次里最快的一次。**「比 HiGHS 慢」这句话在小实例上不成立**——"
-                     "背包和 Klee–Minty 这种规模上，HiGHS 的固定开销盖过求解本身，"
+                     "n=3、4 的 Klee–Minty 上，HiGHS 的固定开销盖过求解本身，"
                      "我的实现有时反而更快。要看真实差距得把规模拉起来：稠密 LP 上差距到几十倍量级。"
                      "**这一组是全仓唯一一组机器相关的数字**，`--check` 不比对它（见 EXEMPT_SUFFIX），"
                      "换台机器重跑必然是另一组秒数。写这个仓是为了把方法搞明白，"
@@ -392,9 +393,9 @@ def bench_cost() -> dict:
 
 
 def bench_cuts() -> dict:
-    """Gomory 分数割：根节点加割，看界抬高多少、节点数变几个。
+    """Gomory 分数割：根节点加割，看界收紧多少、节点数变几个。
 
-    **n=12 是反例，留着不删**：割确实抬高了界，节点数反而从 29 涨到 31。
+    **n=12 是反例，留着不删**：割确实收紧了界，节点数反而从 29 涨到 31。
     割不是免费的——每加一行，每个节点的线性松弛就大一点。
 
     最后一行是**有效性闸门**：同一个 `cuts=True` 传给混合整数模型必须被拒绝。
@@ -442,7 +443,7 @@ def bench_cuts() -> dict:
             "mixed_integer_is_refused": bool(refused and not ok),
             "mixed_integer_reason": why,
             "note": ("%d/%d 个实例的节点数被割压到 1，**但 n=12 反而从 29 涨到 31**。"
-                     "割抬高了界却让每个节点更贵，净效果可以是负的——"
+                     "割收紧了界却让每个节点更贵，净效果可以是负的——"
                      "这一行留在表里，不挑数据。" % (helped, len(rows)))}
 
 

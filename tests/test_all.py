@@ -183,7 +183,7 @@ class Cuts(unittest.TestCase):
             _, st = tighten(m)
             _, ref = highs_mip(m)
             self.assertLess(st["bound_after"], st["bound_before"] - 1e-9,
-                            "n=%d 保留下来的割必须抬高界" % n)
+                            "n=%d 保留下来的割必须收紧界" % n)
             self.assertGreaterEqual(st["bound_after"], ref - 1e-6,
                                     "n=%d 界被压到最优值以下 = 切掉了整数解" % n)
 
@@ -198,7 +198,7 @@ class Cuts(unittest.TestCase):
             bb.solve(mixed, cuts=True)
 
     def test_cuts_can_make_things_worse_and_that_stays_in_the_bench(self):
-        """n=12 上割抬高了界，节点数却从 29 涨到 31。反例留着，不许被悄悄挑掉。"""
+        """n=12 上割收紧了界，节点数却从 29 涨到 31。反例留着，不许被悄悄挑掉。"""
         d = json.loads((ROOT / "results" / "bench.json").read_text(encoding="utf-8"))["cuts"]
         self.assertTrue(d["all_same_optimum"])
         self.assertTrue(d["mixed_integer_is_refused"])
@@ -332,7 +332,7 @@ class MultiDepot(unittest.TestCase):
 
 
 class Formulations(unittest.TestCase):
-    """建模比换求解器重要——这是本仓的主张，得写成断言。"""
+    """写法比求解器开关重要——这是本仓的主张，得写成断言。"""
 
     def test_assignment_lp_relaxation_is_integral(self):
         """指派型约束矩阵全幺模，线性松弛天然整数，分支定界只用一个节点。"""
@@ -345,17 +345,28 @@ class Formulations(unittest.TestCase):
                 self.assertAlmostEqual(v, round(v), places=6, msg="n=%d 松弛解应当已整数" % n)
             self.assertEqual(bb.solve(m).nodes, 1, "n=%d 不该分支" % n)
 
-    def test_bigM_gives_the_same_answer_but_a_useless_bound(self):
+    def test_numbering_the_vehicles_gives_the_same_answer_but_a_useless_bound(self):
         for n in (4, 5, 6):
             trips = transit.instance(n, seed=1)
             good = transit.model_assignment(trips)
             fleet = transit.fleet_from_assignment(trips, bb.solve(good).obj)
-            big = transit.model_bigM(trips, n_buses=max(fleet, 1))
+            big = transit.model_by_vehicle(trips, n_buses=max(fleet, 1))
             lp = solve_model(big)
             r = bb.solve(big, max_nodes=5000)
             self.assertAlmostEqual(r.obj, fleet, places=6, msg="两种写法答案必须一致")
-            self.assertLess(lp.obj, fleet - 0.5, "big-M 的松弛界应当明显更松")
-            self.assertGreater(r.nodes, 5, "big-M 应当真的要分支")
+            self.assertAlmostEqual(highs_mip(big)[1], fleet, places=6, msg="HiGHS 也该得到同一个车队数")
+            self.assertLess(lp.obj, fleet - 0.5, "按车编号的松弛界应当明显更松")
+            # 换求解器设置救不了这个写法：八种设置都是 21–31 个节点，而且求解器试的割没有一条抬得动松弛界
+            for branching in ("most_fractional", "first"):
+                for search in ("best_first", "dfs"):
+                    for cuts in (False, True):
+                        r = bb.solve(big, branching=branching, search=search, cuts=cuts, max_nodes=5000)
+                        self.assertAlmostEqual(r.obj, fleet, places=6)
+                        self.assertEqual(r.cuts_added, 0)
+                        self.assertTrue(21 <= r.nodes <= 31, "n=%d %s/%s/cuts=%s: %d 个节点"
+                                        % (n, branching, search, cuts, r.nodes))
+            broken = bb.solve(transit.model_by_vehicle_symmetry_broken(trips, n_buses=max(fleet, 1)), max_nodes=5000)
+            self.assertEqual((round(broken.obj), broken.nodes), (fleet, {4: 11, 5: 11, 6: 17}[n]))
 
     def test_tight_big_m_needs_fewer_nodes(self):
         cap, profit, fixed, total = classic.production_mip(seed=5, n=7)

@@ -96,7 +96,7 @@ def knapsack(seed: int = 3, n: int = 14):
 def production_mip(seed: int = 5, n: int = 8):
     """带固定成本的生产计划：经典的 big-M 结构，用来演示 M 的取值有多要命。
 
-    每种产品要么不生产，要么至少生产一个批量；生产就付固定成本。
+    每种产品可以不生产；只要生产就付固定成本。
     `x_i <= M_i * y_i` 里的 M_i 取多大，直接决定线性松弛有多松。
     """
     import random
